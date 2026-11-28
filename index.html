@@ -77,7 +77,7 @@ i{font-style:normal}.t{color:#569cd6}.a{color:#9cdcfe}.s{color:#ce9178}.c{color:
 #trp button{background:#161616;color:#ddd;border:1px solid #333;border-radius:6px;padding:9px 13px;font:14px monospace;cursor:pointer}
 #tin{min-height:110px;background:#0b0b0b;color:#fff;border:1px solid #333;border-radius:8px;padding:12px;font:16px monospace;resize:vertical;outline:0}
 #tout{min-height:110px;background:#0b0b0b;border:1px solid #333;border-radius:8px;padding:12px;font:16px/1.6 monospace;color:#d4d4d4;white-space:pre-wrap}
-#tout b{color:#ff9f1a;font-weight:400}
+#tout b,#tsrc b{font-weight:400}.c-person{color:#ff4d4d}.c-place{color:#4da3ff}.c-action{color:#39d353}.c-qty{color:#ff9f1a}.c-vibe{color:#ff7ac8}.c-know{color:#a566e8}.c-other{color:#ccc}#tsrc{min-height:40px;background:#0b0b0b;border:1px solid #333;border-radius:8px;padding:12px;font:16px/1.6 monospace;color:#d4d4d4;white-space:pre-wrap}#tsrc:empty{display:none}#tgo{background:#39d353!important;color:#000!important;font-weight:bold}
 #tst{color:#777;font:12px monospace;min-height:16px}
 #trg{padding:40px 16px;max-width:780px;margin:0 auto;font:20px monospace;color:#d4d4d4}#trg input{background:#0b0b0b;border:1px solid #333;border-radius:6px;color:#ce9178;font:inherit;padding:8px 12px;width:200px;outline:0}#tout .um{color:#777}
 @media(max-width:700px){
@@ -469,6 +469,8 @@ window.addEventListener("DOMContentLoaded", function () {
           <select id="tt"><option value="en">English</option><option value="farm">Farm code</option></select>
         </div>
         <textarea id="tin" placeholder="Type a word or a sentence…" spellcheck="false"></textarea>
+        <div><button id="tgo">Translate</button></div>
+        <div id="tsrc"></div>
         <div id="tout"></div>
         <div id="tst"></div>
         <div><button id="tcp">Copy translation</button></div>
@@ -783,15 +785,16 @@ function farmTo(text){const tp=tokPos(text),G=DK.G,P=[],miss=[];let hit=0;
   else if(p.g=='place')t='at '+p.out;
   else if(p.g=='vibe')t='with a '+p.out+' vibe';
   else t=p.out;
-  return{t,m:p.g!='raw'}});
+  return{t,m:p.g!='raw',g:p.g}});
  if(seg.length)seg[0].t=seg[0].t.charAt(0).toUpperCase()+seg[0].t.slice(1);
  const end=((/[.!?]\s*$/.exec(text)||['.'])[0]).trim();
- return{html:seg.map(x=>x.m?'<b>'+esc(x.t)+'</b>':'<span class=um>'+esc(x.t)+'</span>').join(' ')+esc(end),hit,miss}}
+ return{html:seg.map(x=>x.m?'<b class="c-'+x.g+'">'+esc(x.t)+'</b>':'<span class=um>'+esc(x.t)+'</span>').join(' ')+esc(end),hit,miss}}
 
 /* ---------- English -> farm: find the keywords, then rebuild the sentence ---------- */
 const IRRB={told:'tell',went:'go',said:'say',gave:'give',got:'get',made:'make',sold:'sell'};
 const stmE=w=>IRRB[w.toLowerCase()]||stm(w);
-function gputE(GE,alt,farm,g,X){const raw=tokPos(alt).map(x=>x.t);if(!raw.length)return;const k=raw.map(stmE).join(' '),a=GE.get(k)||[];
+function gputE(GE,alt,farm,g,X){const L=alt.toLowerCase(),al=[alt];if(/^they know /.test(L))al.push(alt.slice(5));if(L=='telling them something')al.push('tell her something','tell him something','tell a secret','tell her a secret','tell him a secret','tell them a secret');if(L=='my house')al.push('his house');if(L=='their house')al.push('her house');al.forEach(a=>gputE1(GE,a,farm,g,X))}
+function gputE1(GE,alt,farm,g,X){const raw=tokPos(alt).map(x=>x.t);if(!raw.length)return;const k=raw.map(stmE).join(' '),a=GE.get(k)||[];
  a.push({raw:raw.join(' '),out:np(farm).toLowerCase(),g:GC(g),single:tokPos(np(farm)).length==1});GE.set(k,a);X.gme=Math.max(X.gme,raw.length)}
 function lk(M,tp,i,L){const k=tp.slice(i,i+L).map(x=>stmE(x.t));let e=M.get(k.join(' '));if(!e){k[k.length-1]+='e';e=M.get(k.join(' '))}return e}
 const INTRO=new Set('it i this that was were is felt feel feels sounded sounds seemed got very really so pretty quite too a an the just kinda music song vibe mood'.split(' ')),PASTW=new Set('was were felt sounded seemed got'.split(' ')),GAP=new Set('my is are who which that s own'.split(' '));
@@ -808,30 +811,43 @@ function toFarm(text){const tp=tokPos(text),M=DK.GE,P=[];let hit=0,prev=0;
  const tail=text.slice(prev);
  /* a feeling becomes the music you were listening to */
  for(let k=0;k<P.length;k++)if(P[k].g=='vibe'){let j=k,past=false;while(j>0&&P[j-1].g=='raw'&&INTRO.has(P[j-1].raw)){j--;if(PASTW.has(P[j].raw))past=true}
-  const v=P[k],pre=P[j].pre;v.text=(j<k?(past?'I was ':"I'm "):'')+'listening to '+v.out+(v.single?' music':'');v.pre=pre;P.splice(j,k-j);k=j}
+  const v=P[k],pre=P[j].pre;v.out2=v.out+(v.single?' music':'');v.text=j>0&&j<k?'while we listened to '+v.out2:(j<k?(past?'I was ':"I'm "):'')+'listening to '+v.out2;v.pre=pre;P.splice(j,k-j);k=j}
  /* a relationship word (sheep, chicken, swan...) becomes a number of vegetables */
  for(let k=0;k<P.length;k++)if(P[k].g=='qty'){let j=k-1;while(j>=0&&P[j].g=='raw'&&GAP.has(P[j].raw))j--;
   if(j>=0&&P[j].g=='person'){P[j].out=P[k].out+' '+P[j].out;P[j].text=P[j].out;P.splice(j+1,k-j);k=j;continue}
   if(P[k+1]&&P[k+1].g=='person'){const q=P[k+1];q.out=P[k].out+' '+q.out;q.text=q.out;q.pre=P[k].pre;P.splice(k,1);k--;continue}
   P[k].g='person';P[k].out=P[k].text=P[k].out+' '+(DK.defc||'carrots')}
- P.forEach((p,k)=>{if(p.g=='action')p.text=vf(p.out,p.raw);
+ P.forEach((p,k)=>{if(p.g=='action'){const r0=p.raw.split(' ')[0];p.text=P.slice(0,k).some(x=>x.g=='raw'&&/^(i|we)$/.test(x.raw))?((/ed$/.test(r0)||IRRB[r0]?'used':'use')+' the loader to '+vf(p.out,'x')):vf(p.out,p.raw)}
+  else if(p.g=='know')p.text='have '+p.out;
   else if(p.g=='place'){const q=P[k-1];let t=p.out;if(q&&q.g=='raw'){if(/^(the|a|an)$/.test(q.raw))q.text='the';else if(q.raw=='at')q.text='in the';else t='the '+t}else t='the '+t;p.text=t}});
  if(P.length&&/^\s*[A-Z]/.test(text)){const f=P.find(p=>p.text);f.text=f.text.charAt(0).toUpperCase()+f.text.slice(1)}
- return{html:P.map(p=>esc(p.pre)+(p.g=='raw'?esc(p.text):'<b>'+esc(p.text)+'</b>')).join('')+esc(tail),hit}}
-function trUpdate(){const txt=$('#tin').value,f=$('#tf').value;let t=$('#tt').value;const o=$('#tout'),st=$('#tst');
+ return{html:P.map(p=>esc(p.pre)+(p.g=='raw'?esc(p.text):'<b class="c-'+p.g+'">'+esc(p.text)+'</b>')).join('')+esc(tail),hit,kinds:new Set(P.map(p=>p.g)),vibe:(P.find(p=>p.g=='vibe')||{}).out2}}
+
+function toFarmAll(text){const ss=text.match(/[^.!?]+[.!?]*\s*/g)||[text],out=[];let hit=0;
+ ss.forEach(x=>{const r=toFarm(x);hit+=r.hit;const only=r.vibe&&[...r.kinds].every(k=>k=='vibe'||k=='raw');
+  if(only&&out.length){const l=out[out.length-1],p=l.replace(/([.!?]*\s*)$/,'');out[out.length-1]=p+' while we listened to <b class="c-vibe">'+esc(r.vibe)+'</b>'+l.slice(p.length);return}
+  out.push(r.html)});
+ return{html:out.join(''),hit}}
+function colorSrc(text,dir){const tp=tokPos(text),fm=dir=='farm',M=fm?DK.G:DK.GE,mx=fm?DK.gm:DK.gme;let o='',prev=0;
+ for(let i=0;i<tp.length;){let n=0,g='';
+  for(let L=Math.min(mx,tp.length-i);L>=1;L--){const e=fm?M.get(tp.slice(i,i+L).map(x=>stm(x.t)).join(' ')):lk(M,tp,i,L);if(e){n=L;g=e[0].g;break}}
+  if(!n&&fm&&i+1<tp.length){const e=M.get(stm(tp[i].t+tp[i+1].t));if(e){n=2;g=e[0].g}}
+  const a=tp[i].a,b=tp[i+(n||1)-1].b,w=esc(text.slice(a,b));o+=esc(text.slice(prev,a))+(n?'<b class="c-'+g+'">'+w+'</b>':w);prev=b;i+=n||1}
+ return o+esc(text.slice(prev))}
+function trUpdate(){const txt=$('#tin').value,f=$('#tf').value;let t=$('#tt').value;const o=$('#tout'),st=$('#tst');$('#tsrc').innerHTML='';
  if(!DK.n){o.textContent='';st.textContent='No "word = word" lines or switch words in the FARM code yet. Add some in edit mode.';return}
  if(!txt.trim()){o.textContent='';st.textContent='';return}
  let src=f;if(f=='auto'){const a=farmTo(txt).hit,b=toFarm(txt).hit;src=a==0&&b==0?null:(b>a?'en':'farm')}
  if(!src){o.innerHTML=esc(txt);st.textContent="Couldn't tell the language: none of these words are in the code.";return}
  if(f=='auto'&&src==t)t=src=='en'?'farm':'en';
  if(src==t){o.innerHTML=esc(txt);st.textContent='Same language, nothing to translate.';return}
- const r=src=='farm'?farmTo(txt):toFarm(txt);
+ const r=src=='farm'?farmTo(txt):toFarmAll(txt);$('#tsrc').innerHTML=colorSrc(txt,src);
  o.innerHTML=r.html;st.textContent=(f=='auto'?'Detected '+LB[src]:LB[src])+' → '+LB[t]+' · '+r.hit+' of '+tokPos(txt).length+' words matched'+(r.miss&&r.miss.length?' \u00b7 not in the code: '+r.miss.join(', '):'')}
 $('#tr').onclick=()=>{DK=build();const g=$('#trg'),b=$('#trb');$('#trp').classList.remove('h');b.classList.add('h');g.classList.remove('h');
  g.innerHTML='<span style="color:#b5cea8">50</span> = <input id=trgi autocomplete=off autocapitalize=off spellcheck=false>';
  const i=$('#trgi');i.focus();i.oninput=()=>{if(i.value.toLowerCase().includes('chicken')){g.classList.add('h');b.classList.remove('h');trUpdate();$('#tin').focus()}}};
 $('#trx').onclick=()=>$('#trp').classList.add('h');
-$('#tin').oninput=trUpdate;$('#tf').onchange=trUpdate;$('#tt').onchange=trUpdate;
+$('#tin').oninput=()=>{};$('#tf').onchange=()=>{};$('#tgo').onclick=trUpdate;$('#tt').onchange=()=>{};
 $('#tsw').onclick=()=>{const f=$('#tf').value,t=$('#tt').value;$('#tf').value=t;$('#tt').value=f=='auto'?(t=='en'?'farm':'en'):f;trUpdate()};
 $('#tcp').onclick=()=>{try{navigator.clipboard.writeText($('#tout').textContent)}catch(_){}};
 </script>
